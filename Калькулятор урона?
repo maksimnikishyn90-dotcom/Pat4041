@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PAT 404 — Калькулятор урона (TLI / ARPG)</title>
+  <style>
+    :root {
+      --bg: #0b0c0f;
+      --panel: #14161c;
+      --panel-2: #1b1e26;
+      --text: #e9ecf1;
+      --muted: #8d95a5;
+      --orange: #ff9f2e;
+      --cyan: #00b8ff;
+      --danger: #ff4d4d;
+      --border: #2a2f3a;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: radial-gradient(circle at top, #151821 0%, var(--bg) 55%);
+      color: var(--text);
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      line-height: 1.45;
+    }
+    .wrap {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 24px 16px 60px;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 22px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 14px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .brand-badge {
+      width: 44px; height: 44px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, var(--orange), #ff6a00);
+      color: #111;
+      font-weight: 900;
+      display: grid;
+      place-items: center;
+      font-size: 18px;
+    }
+    h1 { font-size: 20px; margin: 0; }
+    .sub { color: var(--muted); font-size: 13px; }
+    .grid {
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 18px;
+    }
+    @media (max-width: 860px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+    }
+    .card h2 {
+      margin: 0 0 12px;
+      font-size: 15px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--orange);
+    }
+    .field {
+      margin-bottom: 12px;
+    }
+    label {
+      display: block;
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 5px;
+    }
+    input[type="number"] {
+      width: 100%;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 15px;
+      outline: none;
+    }
+    input[type="number"]:focus {
+      border-color: var(--cyan);
+    }
+    .row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .more-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .more-item {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 8px;
+      align-items: center;
+    }
+    button {
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 9px 12px;
+      font-size: 14px;
+      transition: 0.15s;
+    }
+    button:hover { border-color: var(--orange); }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--orange), #ff7a00);
+      color: #111;
+      border: none;
+      font-weight: 700;
+    }
+    .btn-cyan {
+      background: linear-gradient(135deg, var(--cyan), #008cff);
+      color: #051018;
+      border: none;
+      font-weight: 700;
+    }
+    .btn-danger {
+      color: var(--danger);
+      padding: 9px 11px;
+    }
+    .result-box {
+      background: linear-gradient(180deg, #181c25, #11141a);
+      border: 1px solid #303746;
+      border-radius: 14px;
+      padding: 18px;
+      position: sticky;
+      top: 18px;
+    }
+    .big-damage {
+      font-size: 34px;
+      font-weight: 900;
+      color: var(--orange);
+      margin: 6px 0 2px;
+      word-break: break-word;
+    }
+    .formula {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      color: var(--muted);
+      background: #0d0f14;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      margin-top: 10px;
+      white-space: pre-wrap;
+    }
+    .stat {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 7px 0;
+      border-bottom: 1px dashed #252a35;
+      font-size: 14px;
+    }
+    .stat:last-child { border-bottom: none; }
+    .stat span:last-child { color: var(--cyan); font-weight: 600; }
+    .hint {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 6px;
+    }
+    .actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 12px;
+    }
+    .marginal {
+      margin-top: 14px;
+      padding: 12px;
+      border-radius: 12px;
+      background: #10141b;
+      border: 1px solid var(--border);
+    }
+    .marginal strong { color: var(--cyan); }
+    .badge {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 11px;
+      background: #232833;
+      color: var(--muted);
+      margin-left: 6px;
+    }
+    footer {
+      margin-top: 28px;
+      color: var(--muted);
+      font-size: 12px;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="brand">
+        <div class="brand-badge">P4</div>
+        <div>
+          <h1>PAT 404 — Калькулятор урона</h1>
+          <div class="sub">Flat • Increased • More • Diminishing • TLI / ARPG</div>
+        </div>
+      </div>
+      <div class="sub">v1.0</div>
+    </header>
+
+    <div class="grid">
+      <!-- LEFT: INPUTS -->
+      <div>
+        <div class="card" style="margin-bottom: 16px;">
+          <h2>1. Плоский урон (Flat)</h2>
+          <div class="row">
+            <div class="field">
+              <label>Базовый урон навыка / оружия</label>
+              <input id="baseFlat" type="number" value="100" min="0" step="1" />
+            </div>
+            <div class="field">
+              <label>Добавленный плоский урон (Added Flat)</label>
+              <input id="addedFlat" type="number" value="50" min="0" step="1" />
+            </div>
+          </div>
+          <div class="field">
+            <label>Эффективность навыка / оружия к Added Flat, % <span class="badge">optional</span></label>
+            <input id="effectiveness" type="number" value="100" min="0" step="1" />
+            <div class="hint">100% = весь Added Flat идёт в расчёт. В TLI/PoE у разных навыков бывает иначе.</div>
+          </div>
+        </div>
+
+        <div class="card" style="margin-bottom: 16px;">
+          <h2>2. Инкриз (Increased)</h2>
+          <div class="field">
+            <label>Суммарный Increased урон, %</label>
+            <input id="incrTotal" type="number" value="120" min="0" step="1" />
+            <div class="hint">Складывается аддитивно: 20% + 30% = +50% к базе.</div>
+          </div>
+        </div>
+
+        <div class="card" style="margin-bottom: 16px;">
+          <h2>3. Мор (More / Additional)</h2>
+          <div id="moreList" class="more-list"></div>
+          <div class="actions">
+            <button id="addMoreBtn" class="btn-cyan">+ Добавить More %</button>
+          </div>
+          <div class="hint">Каждый More перемножается отдельно: (1 + m1) × (1 + m2) × ...</div>
+        </div>
+
+        <div class="card">
+          <h2>4. Доп. множители (Crit / Vuln / Res)</h2>
+          <div class="row">
+            <div class="field">
+              <label>Крит-множитель (итоговый, напр. 2.5)</label>
+              <input id="critMult" type="number" value="1" min="1" step="0.01" />
+            </div>
+            <div class="field">
+              <label>Уязвимость / Taken Increased, %</label>
+              <input id="vuln" type="number" value="0" step="1" />
+            </div>
+          </div>
+          <div class="row">
+            <div class="field">
+              <label>Резист цели, % (0–90)</label>
+              <input id="enemyRes" type="number" value="0" min="0" max="90" step="1" />
+            </div>
+            <div class="field">
+              <label>Проникновение / снижение резиста, %</label>
+              <input id="pen" type="number" value="0" step="1" />
+            </div>
+          </div>
+          <div class="hint">Это упрощённый блок под ролик. Позже можно добавить ailments, конверсию и т.д.</div>
+        </div>
+      </div>
+
+      <!-- RIGHT: RESULT -->
+      <div>
+        <div class="result-box">
+          <div class="sub">Итоговый урон (один удар / тик)</div>
+          <div id="finalDamage" class="big-damage">0</div>
+
+          <div class="stat"><span>Flat после эффективности</span><span id="flatOut">0</span></div>
+          <div class="stat"><span>Множитель Increased</span><span id="incrMultOut">×1.00</span></div>
+          <div class="stat"><span>Множитель More</span><span id="moreMultOut">×1.00</span></div>
+          <div class="stat"><span>Crit / Vuln / Res блок</span><span id="extraMultOut">×1.00</span></div>
+
+          <div class="formula" id="formulaOut"></div>
+
+          <div class="marginal" id="marginalBox"></div>
+
+          <div class="actions">
+            <button id="copyBtn" class="btn-primary">Скопировать расчёт</button>
+            <button id="resetBtn">Сбросить</button>
+          </div>
+          <div class="hint" id="copyHint"></div>
+        </div>
+      </div>
+    </div>
+
+    <footer>
+      PAT 404 • Калькулятор для видео и сообщества • Обновляйте формулы в <code>script</code> под свои механики
+    </footer>
+  </div>
+
+  <script>
+    // =========================================================
+    // PAT 404 DAMAGE CALCULATOR v1.0
+    // Здесь легко добавлять новые поля и коэффициенты.
+    // =========================================================
+
+    const moreListEl = document.getElementById('moreList');
+    const addMoreBtn = document.getElementById('addMoreBtn');
+
+    // Стартовые значения More-множителей (можно менять)
+    let moreValues = [20, 15];
+
+    function renderMoreInputs() {
+      moreListEl.innerHTML = '';
+      moreValues.forEach((val, idx) => {
+        const row = document.createElement('div');
+        row.className = 'more-item';
+
+        const input = document.createElement('input');
+        input.type = 'number';
+        input.min = '0';
+        input.step = '1';
+        input.value = val;
+        input.placeholder = 'Например, 20';
+
+        const del = document.createElement('button');
+        del.className = 'btn-danger';
+        del.textContent = '✕';
+        del.title = 'Удалить';
+
+        input.addEventListener('input', () => {
+          moreValues[idx] = parseFloat(input.value) || 0;
+          calculate();
+        });
+
+        del.addEventListener('click', () => {
+          moreValues.splice(idx, 1);
+          renderMoreInputs();
+          calculate();
+        });
+
+        row.appendChild(input);
+        row.appendChild(del);
+        moreListEl.appendChild(row);
+      });
+    }
+
+    addMoreBtn.addEventListener('click', () => {
+      moreValues.push(0);
+      renderMoreInputs();
+      calculate();
+    });
+
+    function num(id) {
+      return parseFloat(document.getElementById(id).value) || 0;
+    }
+
+    function fmt(n) {
+      if (!isFinite(n)) return '—';
+      if (Math.abs(n) >= 1e9) return (n / 1e9).toFixed(2) + 'B';
+      if (Math.abs(n) >= 1e6) return (n / 1e6).toFixed(2) + 'M';
+      if (Math.abs(n) >= 1e3) return (n / 1e3).toFixed(2) + 'K';
+      return n.toFixed(2);
+    }
+
+    function calculate() {
+      // 1. FLAT
+      const baseFlat = num('baseFlat');
+      const addedFlat = num('addedFlat');
+      const eff = num('effectiveness') / 100;
+
+      const flatTotal = baseFlat + addedFlat * eff;
+
+      // 2. INCREASED (аддитивно)
+      const incrTotal = num('incrTotal');
+      const incrMult = 1 + incrTotal / 100;
+
+      // 3. MORE (мультипликативно)
+      const moreMult = moreValues.reduce((acc, m) => acc * (1 + (m || 0) / 100), 1);
+
+      // 4. EXTRA: crit * vuln * resistance
+      const critMult = Math.max(1, num('critMult'));
+      const vuln = 1 + num('vuln') / 100;
+
+      let enemyRes = Math.min(90, Math.max(0, num('enemyRes')));
+      const pen = num('pen');
+      const effectiveRes = Math.max(0, Math.min(90, enemyRes - pen));
+      const resMult = 1 - effectiveRes / 100;
+
+      const extraMult = critMult * vuln * resMult;
+
+      // FINAL
+      const finalDamage = flatTotal * incrMult * moreMult * extraMult;
+
+      // OUTPUT
+      document.getElementById('finalDamage').textContent = fmt(finalDamage);
+      document.getElementById('flatOut').textContent = fmt(flatTotal);
+      document.getElementById('incrMultOut').textContent = '×' + incrMult.toFixed(3);
+      document.getElementById('moreMultOut').textContent = '×' + moreMult.toFixed(3);
+      document.getElementById('extraMultOut').textContent = '×' + extraMult.toFixed(3);
+
+      document.getElementById('formulaOut').textContent =
+`Flat = ${baseFlat} + ${addedFlat} × ${(eff * 100).toFixed(0)}% = ${fmt(flatTotal)}
+Increased = 1 + ${incrTotal}/100 = ×${incrMult.toFixed(3)}
+More = ${moreValues.map(v => '(1+' + v + '%)').join(' × ') || 'нет'} = ×${moreMult.toFixed(3)}
+Extra = Crit(${critMult}) × Vuln(${vuln.toFixed(2)}) × Res(${resMult.toFixed(2)}) = ×${extraMult.toFixed(3)}
+Итог = ${fmt(flatTotal)} × ${incrMult.toFixed(3)} × ${moreMult.toFixed(3)} × ${extraMult.toFixed(3)} = ${fmt(finalDamage)}`;
+
+      // MARGINAL ANALYSIS: насколько выгоден следующий +10% More vs +10% Increased
+      const testMore = (finalDamage * 1.10) - finalDamage; // просто +10% More сверху даёт +10% к итогу
+      const testIncr = (flatTotal * (incrMult + 0.10) * moreMult * extraMult) - finalDamage;
+
+      // Относительный прирост от уже имеющегося последнего More (демонстрация "разбавления")
+      const lastMore = moreValues.length ? moreValues[moreValues.length - 1] : 0;
+      const withoutLast = moreValues.length
+        ? moreValues.slice(0, -1).reduce((a, m) => a * (1 + (m || 0) / 100), 1) * incrMult * flatTotal * extraMult
+        : finalDamage;
+      const lastMoreGainPct = withoutLast > 0 ? ((finalDamage / withoutLast) - 1) * 100 : 0;
+
+      document.getElementById('marginalBox').innerHTML =
+`<div><strong>Анализ роста:</strong></div>
+<div style="margin-top:6px;font-size:13px;">
+  • Следующий <b>+10% More</b> даст: <b>+${fmt(testMore)}</b> урона (+10.0% к итогу)<br>
+  • Следующий <b>+10% Increased</b> даст: <b>+${fmt(testIncr)}</b> урона (+${((testIncr / finalDamage) * 100 || 0).toFixed(2)}% к итогу)<br>
+  • Текущий последний More <b>${lastMore}%</b> реально добавляет <b>${lastMoreGainPct.toFixed(2)}%</b> к урону относительно варианта без него.
+</div>
+<div class="hint">Именно поэтому «мор» не складывается как инкриз: каждый новый источник умножает общий результат, но его вклад зависит от уже собранных множителей.</div>`;
+
+      return { finalDamage, flatTotal, incrMult, moreMult, extraMult };
+    }
+
+    // Слушаем все инпуты
+    document.querySelectorAll('input').forEach(inp => {
+      inp.addEventListener('input', calculate);
+    });
+
+    // Копировать
+    document.getElementById('copyBtn').addEventListener('click', async () => {
+      const res = calculate();
+      const text =
+`PAT 404 | Расчёт урона
+Итог: ${fmt(res.finalDamage)}
+Flat: ${fmt(res.flatTotal)} | Incr: ×${res.incrMult.toFixed(3)} | More: ×${res.moreMult.toFixed(3)} | Extra: ×${res.extraMult.toFixed(3)}
+More: ${moreValues.join(', ')}%`;
+
+      try {
+        await navigator.clipboard.writeText(text);
+        document.getElementById('copyHint').textContent = 'Скопировано в буфер ✅';
+        setTimeout(() => document.getElementById('copyHint').textContent = '', 2000);
+      } catch {
+        document.getElementById('copyHint').textContent = 'Не удалось скопировать — выделите текст вручную';
+      }
+    });
+
+    // Сброс
+    document.getElementById('resetBtn').addEventListener('click', () => {
+      document.getElementById('baseFlat').value = 100;
+      document.getElementById('addedFlat').value = 50;
+      document.getElementById('effectiveness').value = 100;
+      document.getElementById('incrTotal').value = 120;
+      document.getElementById('critMult').value = 1;
+      document.getElementById('vuln').value = 0;
+      document.getElementById('enemyRes').value = 0;
+      document.getElementById('pen').value = 0;
+      moreValues = [20, 15];
+      renderMoreInputs();
+      calculate();
+    });
+
+    // INIT
+    renderMoreInputs();
+    calculate();
+  </script>
+</body>
+</html>
