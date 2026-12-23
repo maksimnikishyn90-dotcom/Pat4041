@@ -25,7 +25,7 @@
       line-height: 1.45;
     }
     .wrap {
-      max-width: 1140px;
+      max-width: 1160px;
       margin: 0 auto;
       padding: 24px 16px 60px;
     }
@@ -102,14 +102,6 @@
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: 10px;
-    }
-    .row-3 {
-      display: grid;
-      grid-template-columns: 1fr 1fr 1fr;
-      gap: 10px;
-    }
-    @media (max-width: 600px) {
-      .row-3 { grid-template-columns: 1fr; }
     }
     .input-with-stat {
       display: grid;
@@ -274,10 +266,10 @@
         <div class="brand-badge">P4</div>
         <div>
           <h1>PAT 404 — Калькулятор урона</h1>
-          <div class="sub">Flat • Increased • More (пошагово) • TLI Level Scaling • v1.3</div>
+          <div class="sub">Flat • Increased • More • TLI Monster Defense v1.4</div>
         </div>
       </div>
-      <div class="sub">v1.3</div>
+      <div class="sub">v1.4</div>
     </header>
 
     <div class="grid">
@@ -325,7 +317,6 @@
           </div>
           <div class="hint">
             Каждый More применяется <b>последовательно сверху вниз</b> к уже увеличенному урону.
-            Справа: <b>значение</b> — абсолютный прирост на этом шаге; <b>% влияния</b> — на сколько % вырос урон относительно базы до More (и доля от финального итога в подписи).
           </div>
         </div>
 
@@ -359,17 +350,34 @@
 
           <div class="row">
             <div class="field">
-              <label>Доп. резист цели (рейтинг, ед.)</label>
-              <input id="enemyRes" type="number" value="0" min="0" step="1" />
+              <label>Режим доп. резиста / пробоя</label>
+              <select id="resMode">
+                <option value="pct" selected>В процентах (DR %)</option>
+                <option value="rating">В рейтинге (ед., зависит от L)</option>
+              </select>
             </div>
             <div class="field">
-              <label>Пробой / снижение резиста (ед.)</label>
+              <label>Бонус DR за уровень, %/ур. <span class="badge">0 = база TLI</span></label>
+              <input id="lvlBonus" type="number" value="0" min="0" step="0.05" />
+            </div>
+          </div>
+
+          <div class="row">
+            <div class="field">
+              <label id="extraResLabel">Доп. резист цели, %</label>
+              <input id="enemyRes" type="number" value="0" step="1" />
+            </div>
+            <div class="field">
+              <label id="penLabel">Пробой / снижение резиста, %</label>
               <input id="pen" type="number" value="0" step="1" />
             </div>
           </div>
 
           <div class="defense-box" id="defenseBox"></div>
-          <div class="hint">Формулы TLI с убывающей отдачей: K(L) для резиста, B(L) для брони. База: броня 50 (физ) / 30 (элем/корр), резист 30.</div>
+          <div class="hint">
+            База TLI на своём уровне: физ — Armor DR 50%; элем/корр — Armor DR 30% + Res DR 30% (итого 51%).
+            Рейтинг монстра масштабируется с уровнем, чтобы эта база не исчезала.
+          </div>
         </div>
       </div>
 
@@ -398,17 +406,16 @@
     </div>
 
     <footer>
-      PAT 404 • Калькулятор для видео и сообщества • v1.3: Flat / Increased / More + TLI Monster Level Defense
+      PAT 404 • Калькулятор для видео и сообщества • v1.4: исправлено масштабирование защиты монстра от уровня
     </footer>
   </div>
 
   <script>
     // =========================================================
-    // PAT 404 DAMAGE CALCULATOR v1.3
-    // Flat = Base * Eff + Added
-    // Increased: additive
-    // More: sequential top-to-bottom compounding
-    // Defense: TLI level-scaled Armor & Resistance DR
+    // PAT 404 DAMAGE CALCULATOR v1.4
+    // Fixed monster base rating scaling with level:
+    //   Phys: Armor DR 50%
+    //   Ele/Erosion: Armor DR 30% + Res DR 30% => Combined 51%
     // =========================================================
 
     const moreListEl = document.getElementById('moreList');
@@ -473,6 +480,10 @@
       return parseFloat(document.getElementById(id).value) || 0;
     }
 
+    function clamp(v, lo, hi) {
+      return Math.min(hi, Math.max(lo, v));
+    }
+
     function fmt(n) {
       if (!isFinite(n)) return '—';
       if (Math.abs(n) >= 1e9) return (n / 1e9).toFixed(2) + 'B';
@@ -491,6 +502,13 @@
       if (A <= 0) return 0;
       const B = 0.175 * L * L + 68.75 * L;
       return A / (A * (10 / 9) + B);
+    }
+
+    // Инверсия: какой рейтинг нужен для заданного DR при уровне L
+    function ratingForDR(dr, K) {
+      if (dr <= 0) return 0;
+      dr = Math.min(0.899, dr);
+      return (dr * K) / (1 - (10 / 9) * dr);
     }
 
     function calculate() {
@@ -516,38 +534,82 @@
 
       const L = Math.max(1, num('monsterLevel'));
       const dmgType = document.getElementById('damageType').value;
-      const extraRes = Math.max(0, num('enemyRes'));
-      const pen = Math.max(0, num('pen'));
+      const resMode = document.getElementById('resMode').value;
+      const extraRes = num('enemyRes');
+      const pen = num('pen');
+      const lvlBonus = num('lvlBonus') / 100; // % per level -> decimal
 
       const K = 0.035 * L * L + 13.75 * L;
       const B = 0.175 * L * L + 68.75 * L;
 
-      let baseArmor, baseRes;
-      if (dmgType === 'phys') {
-        baseArmor = 50;
-        baseRes = 0;
+      const extraLabel = document.getElementById('extraResLabel');
+      const penLabel = document.getElementById('penLabel');
+      if (resMode === 'pct') {
+        extraLabel.textContent = 'Доп. резист цели, %';
+        penLabel.textContent = 'Пробой / снижение резиста, %';
       } else {
-        baseArmor = 30;
-        baseRes = 30;
+        extraLabel.textContent = 'Доп. резист цели, ед. рейтинга';
+        penLabel.textContent = 'Пробой / снижение резиста, ед. рейтинга';
       }
 
-      const totalArmor = baseArmor;
-      const totalResRaw = baseRes + extraRes;
-      const totalResEff = Math.max(0, totalResRaw - pen);
+      // Базовые DR на своём уровне (стабильные, масштабируемые рейтингом)
+      let baseArmorDR = (dmgType === 'phys') ? 0.50 : 0.30;
+      let baseResDR = (dmgType === 'phys') ? 0.00 : 0.30;
 
-      const armorDR = calcArmorDR(totalArmor, L);
-      const resDR = calcResDR(totalResEff, L);
+      // Доп. бонус DR за уровень (опционально)
+      const lvlDRBonus = lvlBonus * L;
+      baseArmorDR = clamp(baseArmorDR + lvlDRBonus, 0, 0.899);
+      baseResDR = clamp(baseResDR + lvlDRBonus, 0, 0.899);
+
+      let armorDR, resDR;
+      let totalArmorDisplay, totalResDisplay;
+
+      if (resMode === 'pct') {
+        // Режим процентов: просто прибавляем/вычитаем DR %
+        if (dmgType === 'phys') {
+          armorDR = clamp(baseArmorDR + extraRes / 100 - pen / 100, 0, 0.899);
+          resDR = 0;
+          totalArmorDisplay = (armorDR * 100).toFixed(2) + '%';
+          totalResDisplay = '0%';
+        } else {
+          // Пробой применяем к резисту (элем/корр), как Resistance Penetration
+          armorDR = baseArmorDR;
+          resDR = clamp(baseResDR + extraRes / 100 - pen / 100, 0, 0.899);
+          totalArmorDisplay = (armorDR * 100).toFixed(2) + '%';
+          totalResDisplay = (resDR * 100).toFixed(2) + '%';
+        }
+      } else {
+        // Режим рейтинга: масштабируем базу с уровнем, затем добавляем/вычитаем рейтинг
+        const baseArmorRating = ratingForDR(baseArmorDR, B);
+        const baseResRating = ratingForDR(baseResDR, K);
+
+        if (dmgType === 'phys') {
+          const totalArmorRating = Math.max(0, baseArmorRating + extraRes - pen);
+          armorDR = calcArmorDR(totalArmorRating, L);
+          resDR = 0;
+          totalArmorDisplay = totalArmorRating.toFixed(1) + ' ед. → ' + (armorDR * 100).toFixed(2) + '%';
+          totalResDisplay = '0%';
+        } else {
+          const totalArmorRating = baseArmorRating;
+          const totalResRating = Math.max(0, baseResRating + extraRes - pen);
+          armorDR = calcArmorDR(totalArmorRating, L);
+          resDR = calcResDR(totalResRating, L);
+          totalArmorDisplay = totalArmorRating.toFixed(1) + ' ед. → ' + (armorDR * 100).toFixed(2) + '%';
+          totalResDisplay = totalResRating.toFixed(1) + ' ед. → ' + (resDR * 100).toFixed(2) + '%';
+        }
+      }
+
       const combinedDR = 1 - (1 - armorDR) * (1 - resDR);
-      const defMult = 1 - combinedDR; // (1 - armorDR) * (1 - resDR)
+      const defMult = 1 - combinedDR;
 
       const extraMult = critMult * vuln * defMult;
 
-      // Обновляем блок защиты
+      // Блок защиты
       document.getElementById('defenseBox').innerHTML =
-`<div>Уровень <b>${L}</b> • K(L) = <b>${K.toFixed(1)}</b> • B(L) = <b>${B.toFixed(1)}</b></div>
+`<div>Уровень <b>${L}</b> • K(L) = <b>${K.toFixed(1)}</b> • B(L) = <b>${B.toFixed(1)}</b> • Режим: <b>${resMode === 'pct' ? 'DR %' : 'Рейтинг'}</b></div>
 <div style="margin-top:4px;">
-  Броня: <b>${totalArmor}</b> ед. → DR <b>${(armorDR * 100).toFixed(2)}%</b><br>
-  Резист: <b>${totalResEff}</b> ед. (база ${baseRes} + доп ${extraRes} − пробой ${pen}) → DR <b>${(resDR * 100).toFixed(2)}%</b><br>
+  Броня: <b>${totalArmorDisplay}</b><br>
+  Резист: <b>${totalResDisplay}</b><br>
   Итоговое снижение урона: <b>${(combinedDR * 100).toFixed(2)}%</b> → множитель <b>×${defMult.toFixed(4)}</b>
 </div>`;
 
@@ -603,9 +665,9 @@
       document.getElementById('formulaOut').textContent =
 `Flat = Base(${baseFlat}) × ${(eff * 100).toFixed(0)}% + Added(${addedFlat}) = ${fmt(flatTotal)}
 Increased = 1 + ${incrTotal}/100 = ×${incrMult.toFixed(3)} (даёт +${fmt(incrAddedValue)} урона)
-Defense (L=${L}, ${dmgType === 'phys' ? 'физ' : 'элем/корр'}):
-  Armor ${totalArmor} → DR ${(armorDR * 100).toFixed(2)}%
-  Res ${totalResEff} → DR ${(resDR * 100).toFixed(2)}%
+Defense (L=${L}, ${dmgType === 'phys' ? 'физ' : 'элем/корр'}, режим=${resMode}):
+  Armor: ${totalArmorDisplay}
+  Res: ${totalResDisplay}
   Combined DR ${(combinedDR * 100).toFixed(2)}% → ×${defMult.toFixed(4)}
 База до More = ${fmt(flatTotal)} × ${incrMult.toFixed(3)} × Crit(${critMult}) × Vuln(${vuln.toFixed(2)}) × Def(${defMult.toFixed(4)}) = ${fmt(preMoreDamage)}
 More (последовательно):
@@ -630,7 +692,7 @@ ${stepsText}
   • Следующий <b>+10% More</b> (новый множитель) даст: <b>+${fmt(testMore)}</b> урона (+10.0% к итогу)<br>
   • Следующий <b>+10% Increased</b> даст: <b>+${fmt(testIncr)}</b> урона (+${((testIncr / finalDamage) * 100 || 0).toFixed(2)}% к итогу)${moreExample}
 </div>
-<div class="hint">Броня и резисты на высоких уровнях дают сильно меньше снижения, чем их «номинальные» 30/50 ед. из-за убывающей отдачи K(L) и B(L).</div>`;
+<div class="hint">Защита монстра масштабируется вместе с уровнем. В режиме «Рейтинг» фиксированный пробой слабеет на высоких уровнях — монстр становится танковее.</div>`;
 
       return { finalDamage, flatTotal, incrMult, moreMult, extraMult };
     }
@@ -666,6 +728,8 @@ More: ${moreValues.join(', ')}%`;
       document.getElementById('vuln').value = 0;
       document.getElementById('monsterLevel').value = 70;
       document.getElementById('damageType').value = 'ele';
+      document.getElementById('resMode').value = 'pct';
+      document.getElementById('lvlBonus').value = 0;
       document.getElementById('enemyRes').value = 0;
       document.getElementById('pen').value = 0;
       moreValues = [20, 20, 20];
