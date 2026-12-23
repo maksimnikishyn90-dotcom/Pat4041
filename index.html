@@ -25,7 +25,7 @@
       line-height: 1.45;
     }
     .wrap {
-      max-width: 1120px;
+      max-width: 1140px;
       margin: 0 auto;
       padding: 24px 16px 60px;
     }
@@ -110,7 +110,7 @@
       align-items: center;
     }
     .stat-pill {
-      min-width: 110px;
+      min-width: 112px;
       background: #0d1016;
       border: 1px solid var(--border);
       border-radius: 10px;
@@ -122,10 +122,12 @@
       color: var(--cyan);
       font-weight: 700;
       font-size: 14px;
+      white-space: nowrap;
     }
     .stat-pill .subval {
       color: var(--muted);
-      font-size: 11px;
+      font-size: 10.5px;
+      white-space: nowrap;
     }
     .more-list {
       display: flex;
@@ -135,18 +137,18 @@
     }
     .more-item {
       display: grid;
-      grid-template-columns: 1fr 96px 86px auto;
+      grid-template-columns: 1fr 108px 118px auto;
       gap: 8px;
       align-items: center;
     }
-    @media (max-width: 540px) {
+    @media (max-width: 600px) {
       .more-item {
-        grid-template-columns: 1fr 82px 76px auto;
+        grid-template-columns: 1fr 86px 94px auto;
         gap: 6px;
       }
       .stat-pill { min-width: 0; padding: 6px 7px; }
       .stat-pill .val { font-size: 12.5px; }
-      .stat-pill .subval { font-size: 10px; }
+      .stat-pill .subval { font-size: 9.5px; }
     }
     button {
       cursor: pointer;
@@ -254,10 +256,10 @@
         <div class="brand-badge">P4</div>
         <div>
           <h1>PAT 404 — Калькулятор урона</h1>
-          <div class="sub">Flat • Increased • More • Diminishing • TLI / ARPG</div>
+          <div class="sub">Flat • Increased • More (пошагово) • TLI / ARPG</div>
         </div>
       </div>
-      <div class="sub">v1.1</div>
+      <div class="sub">v1.2</div>
     </header>
 
     <div class="grid">
@@ -278,7 +280,7 @@
           <div class="field">
             <label>Эффективность навыка / оружия к базовому урону, % <span class="badge">scales base</span></label>
             <input id="effectiveness" type="number" value="100" min="0" step="1" />
-            <div class="hint">Применяется к базовому урону оружия/навыка: Base × Eff% + Added Flat.</div>
+            <div class="hint">Применяется к базовому урону: Base × Eff% + Added Flat.</div>
           </div>
         </div>
 
@@ -288,12 +290,12 @@
             <label>Суммарный Increased урон, %</label>
             <div class="input-with-stat">
               <input id="incrTotal" type="number" value="120" min="0" step="1" />
-              <div class="stat-pill" title="Прибавка от Increased в единицах плоского урона">
+              <div class="stat-pill" title="Прибавка от Increased в единицах плоского урона и множитель">
                 <div class="val" id="incrValueOut">+0.00</div>
                 <div class="subval" id="incrMultPill">×0.00</div>
               </div>
             </div>
-            <div class="hint">Складывается аддитивно: 20% + 30% = +50% к базе. Справа — сколько это даёт в цифрах урона.</div>
+            <div class="hint">Складывается аддитивно: 20% + 30% = +50% к базе.</div>
           </div>
         </div>
 
@@ -303,7 +305,10 @@
           <div class="actions">
             <button id="addMoreBtn" class="btn-cyan">+ Добавить More %</button>
           </div>
-          <div class="hint">Каждый More перемножается отдельно: (1 + m1) × (1 + m2) × … Справа: <b>значение</b> (сколько урона даёт) и <b>% влияния</b> (на сколько % растёт итог).</div>
+          <div class="hint">
+            Каждый More применяется <b>последовательно сверху вниз</b> к уже увеличенному урону.
+            Справа: <b>значение</b> — абсолютный прирост на этом шаге; <b>% влияния</b> — на сколько % вырос урон относительно базы до More (и доля от финального итога в подписи).
+          </div>
         </div>
 
         <div class="card">
@@ -357,21 +362,23 @@
     </div>
 
     <footer>
-      PAT 404 • Калькулятор для видео и сообщества • v1.1: Base×Eff + Added, влияние Incr и More
+      PAT 404 • Калькулятор для видео и сообщества • v1.2: последовательный расчёт More (рост значения и влияния)
     </footer>
   </div>
 
   <script>
     // =========================================================
-    // PAT 404 DAMAGE CALCULATOR v1.1
-    // Base scaled by Effectiveness; Added Flat added after.
-    // Increased & each More show absolute value + % impact.
+    // PAT 404 DAMAGE CALCULATOR v1.2
+    // Flat = Base * Eff + Added
+    // Increased: additive
+    // More: sequential top-to-bottom compounding; each step shows
+    //       absolute delta and % impact (of pre-More base + % of final)
     // =========================================================
 
     const moreListEl = document.getElementById('moreList');
     const addMoreBtn = document.getElementById('addMoreBtn');
 
-    let moreValues = [20, 15];
+    let moreValues = [20, 20, 20];
 
     function renderMoreInputs() {
       moreListEl.innerHTML = '';
@@ -386,17 +393,17 @@
         input.value = val;
         input.placeholder = 'More %';
 
-        // Ячейка 1: значение (сколько урона добавляет)
+        // Ячейка 1: абсолютное значение прироста на этом шаге
         const valPill = document.createElement('div');
         valPill.className = 'stat-pill';
-        valPill.title = 'Абсолютная прибавка к итоговому урону от этого More';
+        valPill.title = 'Абсолютный прирост урона на этом шаге (умножается на уже увеличенный урон)';
         valPill.innerHTML = `<div class="val" id="moreVal_${idx}">+0.00</div><div class="subval">значение</div>`;
 
-        // Ячейка 2: % влияния (на сколько % увеличивает итоговый урон)
+        // Ячейка 2: % влияния (от базы до More + подпись % от итога)
         const pctPill = document.createElement('div');
         pctPill.className = 'stat-pill';
-        pctPill.title = 'На сколько % этот More увеличивает итоговый урон (и его доля в общем More)';
-        pctPill.innerHTML = `<div class="val" id="morePct_${idx}">+0.0%</div><div class="subval" id="moreShare_${idx}">доля 0%</div>`;
+        pctPill.title = 'Влияние на урон: основное — в % от базы до More, подпись — доля от финального итога';
+        pctPill.innerHTML = `<div class="val" id="morePct_${idx}">+0.0%</div><div class="subval" id="moreSub_${idx}">0.0% итога</div>`;
 
         const del = document.createElement('button');
         del.className = 'btn-danger';
@@ -423,7 +430,7 @@
     }
 
     addMoreBtn.addEventListener('click', () => {
-      moreValues.push(0);
+      moreValues.push(20);
       renderMoreInputs();
       calculate();
     });
@@ -455,12 +462,9 @@
       const incrAddedValue = flatTotal * (incrTotal / 100);
 
       document.getElementById('incrValueOut').textContent = '+' + fmt(incrAddedValue);
-      document.getElementById('incrMultPill').textContent = '×' + incrMult.toFixed(2);
+      document.getElementById('incrMultPill').textContent = '+' + incrTotal.toFixed(0) + '% (×' + incrMult.toFixed(2) + ')';
 
-      // 3. MORE (мультипликативно)
-      const moreMult = moreValues.reduce((acc, m) => acc * (1 + (m || 0) / 100), 1);
-
-      // 4. EXTRA
+      // 4. EXTRA (считаем до More, чтобы получить базу для пошагового More)
       const critMult = Math.max(1, num('critMult'));
       const vuln = 1 + num('vuln') / 100;
 
@@ -471,25 +475,49 @@
 
       const extraMult = critMult * vuln * resMult;
 
-      // FINAL
-      const finalDamage = flatTotal * incrMult * moreMult * extraMult;
+      // База до применения More
+      const preMoreDamage = flatTotal * incrMult * extraMult;
 
-      // Обновляем ячейки каждого More
+      // 3. MORE (пошагово сверху вниз)
+      let runningDamage = preMoreDamage;
+      let moreMult = 1;
+      const moreSteps = [];
+
       moreValues.forEach((m, idx) => {
         const k = 1 + (m || 0) / 100;
-        const valEl = document.getElementById(`moreVal_${idx}`);
-        const pctEl = document.getElementById(`morePct_${idx}`);
-        const shareEl = document.getElementById(`moreShare_${idx}`);
+        const prev = runningDamage;
+        const next = prev * k;
+        const delta = next - prev;
 
-        if (valEl && pctEl && shareEl) {
-          const damageAddedByThisMore = k > 0 ? (finalDamage - finalDamage / k) : 0;
-          const pctImpact = (k - 1) * 100;
-          const shareOfMorePool = moreMult > 0 ? (k / moreMult) * 100 : 0;
+        runningDamage = next;
+        moreMult *= k;
 
-          valEl.textContent = '+' + fmt(damageAddedByThisMore);
-          pctEl.textContent = '+' + pctImpact.toFixed(1) + '%';
-          shareEl.textContent = 'доля ' + shareOfMorePool.toFixed(1) + '%';
-        }
+        moreSteps.push({
+          idx,
+          m: m || 0,
+          k,
+          prev,
+          next,
+          delta
+        });
+      });
+
+      const finalDamage = runningDamage;
+
+      // Обновляем ячейки каждого More
+      moreSteps.forEach((step) => {
+        const valEl = document.getElementById(`moreVal_${step.idx}`);
+        const pctEl = document.getElementById(`morePct_${step.idx}`);
+        const subEl = document.getElementById(`moreSub_${step.idx}`);
+
+        if (!valEl || !pctEl) return;
+
+        const pctOfBase = preMoreDamage > 0 ? (step.delta / preMoreDamage) * 100 : 0;
+        const pctOfFinal = finalDamage > 0 ? (step.delta / finalDamage) * 100 : 0;
+
+        valEl.textContent = '+' + fmt(step.delta);
+        pctEl.textContent = '+' + pctOfBase.toFixed(1) + '%';
+        if (subEl) subEl.textContent = pctOfFinal.toFixed(1) + '% итога';
       });
 
       // OUTPUT
@@ -499,31 +527,39 @@
       document.getElementById('moreMultOut').textContent = '×' + moreMult.toFixed(3);
       document.getElementById('extraMultOut').textContent = '×' + extraMult.toFixed(3);
 
+      const stepsText = moreSteps.length
+        ? moreSteps.map((s, i) =>
+            `  #${i + 1} (${s.m}%): ${fmt(s.prev)} → ${fmt(s.next)} (+${fmt(s.delta)}, +${(preMoreDamage > 0 ? (s.delta / preMoreDamage) * 100 : 0).toFixed(1)}% к базе)`
+          ).join('\n')
+        : '  нет';
+
       document.getElementById('formulaOut').textContent =
 `Flat = Base(${baseFlat}) × ${(eff * 100).toFixed(0)}% + Added(${addedFlat}) = ${fmt(flatTotal)}
 Increased = 1 + ${incrTotal}/100 = ×${incrMult.toFixed(3)} (даёт +${fmt(incrAddedValue)} урона)
-More = ${moreValues.map(v => '(1+' + v + '%)').join(' × ') || 'нет'} = ×${moreMult.toFixed(3)}
-Extra = Crit(${critMult}) × Vuln(${vuln.toFixed(2)}) × Res(${resMult.toFixed(2)}) = ×${extraMult.toFixed(3)}
-Итог = ${fmt(flatTotal)} × ${incrMult.toFixed(3)} × ${moreMult.toFixed(3)} × ${extraMult.toFixed(3)} = ${fmt(finalDamage)}`;
+База до More = ${fmt(flatTotal)} × ${incrMult.toFixed(3)} × ${extraMult.toFixed(3)} = ${fmt(preMoreDamage)}
+More (последовательно):
+${stepsText}
+Итоговый множитель More = ×${moreMult.toFixed(3)}
+Итог = ${fmt(finalDamage)}`;
 
       // MARGINAL ANALYSIS
       const testMore = finalDamage * 0.10;
       const testIncr = (flatTotal * 0.10) * moreMult * extraMult;
 
-      const lastMore = moreValues.length ? moreValues[moreValues.length - 1] : 0;
-      const withoutLast = moreValues.length
-        ? moreValues.slice(0, -1).reduce((a, m) => a * (1 + (m || 0) / 100), 1) * incrMult * flatTotal * extraMult
-        : finalDamage;
-      const lastMoreGainPct = withoutLast > 0 ? ((finalDamage / withoutLast) - 1) * 100 : 0;
+      let moreExample = '';
+      if (moreSteps.length > 0) {
+        const first = moreSteps[0];
+        const last = moreSteps[moreSteps.length - 1];
+        moreExample = `<br>• В списке More каждый следующий шаг бьёт по уже выросшей базе: 1-й дал <b>+${fmt(first.delta)}</b> (${((first.delta / preMoreDamage) * 100 || 0).toFixed(1)}% от базы), последний — <b>+${fmt(last.delta)}</b> (${((last.delta / preMoreDamage) * 100 || 0).toFixed(1)}% от базы).`;
+      }
 
       document.getElementById('marginalBox').innerHTML =
 `<div><strong>Анализ роста:</strong></div>
 <div style="margin-top:6px;font-size:13px;">
-  • Следующий <b>+10% More</b> даст: <b>+${fmt(testMore)}</b> урона (+10.0% к итогу)<br>
-  • Следующий <b>+10% Increased</b> даст: <b>+${fmt(testIncr)}</b> урона (+${((testIncr / finalDamage) * 100 || 0).toFixed(2)}% к итогу)<br>
-  • Последний добавленный More <b>${lastMore}%</b> реально даёт <b>+${lastMoreGainPct.toFixed(2)}%</b> к урону относительно варианта без него.
+  • Следующий <b>+10% More</b> (новый множитель) даст: <b>+${fmt(testMore)}</b> урона (+10.0% к итогу)<br>
+  • Следующий <b>+10% Increased</b> даст: <b>+${fmt(testIncr)}</b> урона (+${((testIncr / finalDamage) * 100 || 0).toFixed(2)}% к итогу)${moreExample}
 </div>
-<div class="hint">Инкриз складывается в одну сумму и разбавляется сам собой, поэтому каждый следующий +% Inc слабее. More перемножается, поэтому каждый новый More всегда даёт свой номинальный % к итогу, но его доля в общем котле множителей уменьшается.</div>`;
+<div class="hint">Каждый More умножает уже накопленный урон, поэтому при одинаковом вбитом % каждый следующий множитель даёт больше и в цифрах, и в % от исходной базы до More. При этом суммарное произведение не зависит от того, в каком порядке переставлять строки.</div>`;
 
       return { finalDamage, flatTotal, incrMult, moreMult, extraMult };
     }
@@ -558,7 +594,7 @@ More: ${moreValues.join(', ')}%`;
       document.getElementById('vuln').value = 0;
       document.getElementById('enemyRes').value = 0;
       document.getElementById('pen').value = 0;
-      moreValues = [20, 15];
+      moreValues = [20, 20, 20];
       renderMoreInputs();
       calculate();
     });
